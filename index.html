@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal Ledger AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-alt: #f1f4f8;
+      --border: #e1e6ed;
+      --border-strong: #cbd3de;
+      --text: #14213d;
+      --text-muted: #5b6b82;
+      --accent: #0f5f5a;
+      --accent-hover: #0b4b47;
+      --accent-soft: #e3f1ef;
+      --danger: #b42318;
+      --danger-soft: #fdecea;
+      --success: #067647;
+      --success-soft: #e6f4ec;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ---------- Top bar ---------- */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: var(--accent);
+      display: grid; place-items: center;
+    }
+    .brand-mark svg { width: 18px; height: 18px; stroke: #fff; }
+    .brand-name { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
+
+    .user-area { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    #userLabel {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* ---------- Layout ---------- */
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 32px 24px 48px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 1px 2px rgba(20, 33, 61, 0.04);
+    }
+
+    /* ---------- Buttons & inputs ---------- */
+    input[type="text"], input[type="email"], input[type="password"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+    }
+    input::placeholder { color: #8795a9; }
+
+    button, .btn {
+      font: inherit;
+      font-weight: 500;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary, .btn.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    button.secondary:hover, .btn.secondary:hover { background: var(--surface-alt); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.small { padding: 6px 12px; font-size: 0.875rem; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    input:focus-visible { outline-offset: 0; border-color: var(--accent); }
+
+    /* ---------- Auth ---------- */
+    #authSection { max-width: 420px; margin: 40px auto 0; padding: 28px; }
+    #authSection h2 { margin: 0 0 4px; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; }
+    #authSection .lead { margin: 0 0 20px; color: var(--text-muted); }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; margin-bottom: 6px; font-size: 0.875rem; font-weight: 500; }
+    .auth-actions { display: flex; gap: 10px; margin-top: 20px; }
+    .auth-actions button { flex: 1; }
+
+    .status { font-size: 0.875rem; color: var(--text-muted); min-height: 1.3em; }
+    .status.error { color: var(--danger); }
+    .status.success { color: var(--success); }
+    #authStatus { margin-top: 14px; }
+
+    /* ---------- Upload ---------- */
+    .upload { padding: 18px 20px; margin-bottom: 20px; }
+    .section-title { margin: 0 0 2px; font-size: 1rem; font-weight: 600; }
+    .section-hint { margin: 0 0 14px; color: var(--text-muted); font-size: 0.875rem; }
+    .upload-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .file-pick {
+      flex: 1;
+      min-width: 220px;
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface-alt);
+      cursor: pointer;
+    }
+    .file-pick:hover { border-color: var(--accent); }
+    .file-pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .file-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .file-pick svg { width: 18px; height: 18px; stroke: var(--text-muted); flex: none; }
+    #fileName { color: var(--text-muted); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #fileName.has-file { color: var(--text); }
+    #uploadStatus { margin-top: 10px; }
+
+    /* ---------- Chat ---------- */
+    .chat { display: flex; flex-direction: column; overflow: hidden; }
+    .chat-head { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+
+    #chatBox {
+      height: 400px;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: var(--surface);
+    }
+
+    .msg {
+      padding: 10px 14px;
+      border-radius: 12px;
+      max-width: 82%;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--accent);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .msg.error { background: var(--danger-soft); border-color: #f4c7c2; color: var(--danger); }
+
+    .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .tool-chip {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .typing { display: inline-flex; gap: 4px; align-items: center; height: 1.2em; }
+    .typing span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--text-muted);
+      animation: blink 1.2s infinite ease-in-out;
+    }
+    .typing span:nth-child(2) { animation-delay: 0.15s; }
+    .typing span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+
+    .suggestions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 14px; }
+    .chip {
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 400;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+    }
+    .chip:hover { background: var(--accent-soft); border-color: var(--accent); }
+
+    .composer {
+      display: flex; gap: 10px;
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    @media (max-width: 560px) {
+      main { padding: 20px 16px 32px; }
+      .topbar-inner { padding: 12px 16px; }
+      #chatBox { height: 340px; }
+      .msg { max-width: 92%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .typing span { animation: none; opacity: 0.6; }
+      button, .btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+        </div>
+        <span class="brand-name">Personal Ledger AI</span>
+      </div>
+      <div id="userArea" class="user-area hidden">
+        <span id="userLabel"></span>
+        <button class="secondary small" onclick="logout()">Log out</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Auth -->
+    <section id="authSection" class="card">
+      <h2>Welcome back</h2>
+      <p class="lead">Log in or create an account to see your spending.</p>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" type="email" placeholder="you@example.com" autocomplete="email" />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" placeholder="Enter your password" autocomplete="current-password" onkeydown="if(event.key==='Enter') auth('login')" />
+      </div>
+      <div class="auth-actions">
+        <button onclick="auth('login')">Log in</button>
+        <button class="secondary" onclick="auth('signup')">Sign up</button>
+      </div>
+      <div id="authStatus" class="status" role="status"></div>
+    </section>
+
+    <!-- App -->
+    <section id="appSection" class="hidden">
+      <div class="card upload">
+        <h2 class="section-title">Bank statement</h2>
+        <p class="section-hint">Upload a CSV export. Transactions you've already added are skipped.</p>
+        <div class="upload-row">
+          <label class="file-pick">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+            <span id="fileName">Choose a CSV file</span>
+            <input id="csvFile" type="file" accept=".csv" />
+          </label>
+          <button onclick="uploadCsv()">Upload statement</button>
+          <button id="recategorizeBtn" class="secondary" onclick="recategorize()">Recategorize existing</button>
+        </div>
+        <div id="uploadStatus" class="status" role="status"></div>
+      </div>
+
+      <div class="card chat">
+        <div class="chat-head">
+          <h2 class="section-title">Ask about your money</h2>
+          <p class="section-hint" style="margin:0">Query your spending, review recent transactions, or save a merchant rule.</p>
+        </div>
+
+        <div id="chatBox" aria-live="polite">
+          <div class="msg bot">Hi! Ask me anything about your spending, recent transactions, or ask me to save a merchant rule.</div>
+        </div>
+
+        <div class="suggestions" id="suggestions">
+          <button class="chip" onclick="useSuggestion(this)">Show my recent transactions</button>
+          <button class="chip" onclick="useSuggestion(this)">How much did I spend this month?</button>
+          <button class="chip" onclick="useSuggestion(this)">How much did I spend excluding friends?</button>
+        </div>
+
+        <div class="composer">
+          <input id="chatInput" type="text" placeholder="Type your question" aria-label="Your question" onkeydown="if(event.key==='Enter') sendChat()" />
+          <button id="sendBtn" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const API = "http://localhost:8000";
+    let token = localStorage.getItem("ledger_token") || "";
+    let userEmail = localStorage.getItem("ledger_email") || "";
+
+    function resetAppState() {
+      // Clear chat history back to the initial greeting
+      document.getElementById("chatBox").innerHTML =
+        '<div class="msg bot">Hi! Ask me anything about your spending, recent transactions, or ask me to save a merchant rule.</div>';
+      // Restore suggestion chips
+      document.getElementById("suggestions").classList.remove("hidden");
+      // Clear previous user's upload status, file input, and chat input
+      const uploadStatus = document.getElementById("uploadStatus");
+      setStatus(uploadStatus, "");
+      document.getElementById("csvFile").value = "";
+      const fileName = document.getElementById("fileName");
+      fileName.textContent = "Choose a CSV file";
+      fileName.classList.remove("has-file");
+      document.getElementById("chatInput").value = "";
+    }
+
+    function updateUI() {
+      const loggedIn = Boolean(token);
+      document.getElementById("authSection").classList.toggle("hidden", loggedIn);
+      document.getElementById("appSection").classList.toggle("hidden", !loggedIn);
+      document.getElementById("userArea").classList.toggle("hidden", !loggedIn);
+      document.getElementById("userLabel").textContent = loggedIn ? userEmail : "";
+    }
+
+    function setStatus(el, text, kind) {
+      el.textContent = text;
+      el.className = "status" + (kind ? " " + kind : "");
+    }
+
+    async function auth(mode) {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const status = document.getElementById("authStatus");
+      setStatus(status, mode === "login" ? "Logging in..." : "Creating your account...");
+      try {
+        const res = await fetch(`${API}/auth/${mode}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Authentication failed");
+
+        if (mode === "signup") {
+          // Stay on login view so the new user explicitly logs in
+          document.getElementById("password").value = "";
+          setStatus(status, "Account created! Please log in.", "success");
+          return;
+        }
+
+        // Fresh UI state for whoever just logged in
+        resetAppState();
+        token = data.access_token;
+        userEmail = email;
+        localStorage.setItem("ledger_token", token);
+        localStorage.setItem("ledger_email", userEmail);
+        setStatus(status, "");
+        document.getElementById("password").value = "";
+        updateUI();
+      } catch (err) {
+        setStatus(status, err.message, "error");
+      }
+    }
+
+    function logout() {
+      token = "";
+      userEmail = "";
+      localStorage.removeItem("ledger_token");
+      localStorage.removeItem("ledger_email");
+      resetAppState();
+      updateUI();
+    }
+
+    document.getElementById("csvFile").addEventListener("change", (e) => {
+      const label = document.getElementById("fileName");
+      const file = e.target.files[0];
+      label.textContent = file ? file.name : "Choose a CSV file";
+      label.classList.toggle("has-file", Boolean(file));
+    });
+
+    async function uploadCsv() {
+      const input = document.getElementById("csvFile");
+      const status = document.getElementById("uploadStatus");
+      if (!input.files.length) {
+        setStatus(status, "Choose a CSV file first.", "error");
+        return;
+      }
+      const formData = new FormData();
+      formData.append("file", input.files[0]);
+      setStatus(status, "Uploading...");
+      try {
+        const res = await fetch(`${API}/transactions/upload-csv`, {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${token}` },
+          body: formData
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+        setStatus(status, `Done: ${data.inserted} added, ${data.skipped_duplicates} duplicates skipped.`, "success");
+      } catch (err) {
+        setStatus(status, err.message, "error");
+      }
+    }
+
+    async function recategorize() {
+      const btn = document.getElementById("recategorizeBtn");
+      const status = document.getElementById("uploadStatus");
+      btn.disabled = true;
+      setStatus(status, "Recategorizing existing transactions...");
+      try {
+        const res = await fetch(`${API}/transactions/recategorize`, {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Recategorization failed");
+        setStatus(status, `Done: ${data.recategorized} transactions recategorized.`, "success");
+      } catch (err) {
+        setStatus(status, err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function addMessage(text, role, tools = [], isError = false) {
+      const box = document.getElementById("chatBox");
+      const div = document.createElement("div");
+      div.className = `msg ${role}${isError ? " error" : ""}`;
+      div.textContent = text;
+      if (tools.length) {
+        const wrap = document.createElement("div");
+        wrap.className = "tools";
+        tools.forEach((t) => {
+          const chip = document.createElement("span");
+          chip.className = "tool-chip";
+          chip.textContent = t;
+          wrap.appendChild(chip);
+        });
+        div.appendChild(wrap);
+      }
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    function addTyping() {
+      const box = document.getElementById("chatBox");
+      const div = document.createElement("div");
+      div.className = "msg bot";
+      div.innerHTML = '<span class="typing" aria-label="Working on it"><span></span><span></span><span></span></span>';
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    function useSuggestion(btn) {
+      document.getElementById("chatInput").value = btn.textContent;
+      sendChat();
+    }
+
+    async function sendChat() {
+      const input = document.getElementById("chatInput");
+      const sendBtn = document.getElementById("sendBtn");
+      const message = input.value.trim();
+      if (!message) return;
+      input.value = "";
+      document.getElementById("suggestions").classList.add("hidden");
+      addMessage(message, "user");
+
+      sendBtn.disabled = true;
+      const typing = addTyping();
+
+      try {
+        const res = await fetch(`${API}/chat`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+          },
+          body: JSON.stringify({ message })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Something went wrong");
+        typing.remove();
+        addMessage(data.reply, "bot", data.tools_used || []);
+      } catch (err) {
+        typing.remove();
+        addMessage(`Error: ${err.message}`, "bot", [], true);
+      } finally {
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    }
+
+    updateUI();
+  </script>
+</body>
+</html>
