@@ -5,3 +5,8 @@ __pycache__/
 data/*.db
 inbox/*.csv
 !inbox/sample_upi_dec2026.csv
+credentials.json
+tokens/
+credentials.json
+token.json
+tokens/

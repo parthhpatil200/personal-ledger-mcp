@@ -190,11 +190,13 @@
       border-bottom-right-radius: 4px;
     }
     .msg.bot {
+      line-height: 1.55;
       align-self: flex-start;
       background: var(--surface-alt);
       border: 1px solid var(--border);
       border-bottom-left-radius: 4px;
     }
+    .msg.bot .list-line:not(:first-child) { margin-top: 0.55em; }
     .msg.error { background: var(--danger-soft); border-color: #f4c7c2; color: var(--danger); }
 
     .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -299,6 +301,7 @@
           </label>
           <button onclick="uploadCsv()">Upload statement</button>
           <button id="recategorizeBtn" class="secondary" onclick="recategorize()">Recategorize existing</button>
+          <button id="syncGmailBtn" class="secondary" onclick="syncGmail()">Sync Gmail</button>
         </div>
         <div id="uploadStatus" class="status" role="status"></div>
       </div>
@@ -456,11 +459,56 @@
       }
     }
 
+    async function syncGmail() {
+  const btn = document.getElementById("syncGmailBtn");
+  const status = document.getElementById("uploadStatus");
+  btn.disabled = true;
+  setStatus(status, "Syncing Gmail... (Approve in the popup browser tab if this is your first time)");
+  try {
+    const res = await fetch(`${API}/sync/gmail`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${token}` }
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Gmail sync failed");
+    setStatus(
+      status,
+      `Gmail synced: ${data.emails_scanned} scanned, ${data.inserted} added, ${data.skipped_duplicates} duplicates skipped.`,
+      "success"
+    );
+  } catch (err) {
+    setStatus(status, err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+    function renderReply(container, text) {
+      for (const line of text.split(/\r?\n/)) {
+        const row = document.createElement("div");
+        if (/^\s*(?:\d+\.|[-*])\s+/.test(line)) row.className = "list-line";
+        const content = line.replace(/^\s*[-*]\s+/, "• ");
+        // Keep email and merchant text literal, even when it contains HTML.
+        let start = 0;
+        for (const match of content.matchAll(/\*\*([^*]+)\*\*|\*([^\s*][^*]*?)\*/g)) {
+          row.append(content.slice(start, match.index));
+          const span = document.createElement(match[1] ? "strong" : "em");
+          span.textContent = match[1] || match[2];
+          row.append(span);
+          start = match.index + match[0].length;
+        }
+        row.append(content.slice(start));
+        if (!line) row.append(document.createElement("br"));
+        container.append(row);
+      }
+    }
+
     function addMessage(text, role, tools = [], isError = false) {
       const box = document.getElementById("chatBox");
       const div = document.createElement("div");
       div.className = `msg ${role}${isError ? " error" : ""}`;
-      div.textContent = text;
+      if (role === "bot" && !isError) renderReply(div, text);
+      else div.textContent = text ?? "No response received.";
       if (tools.length) {
         const wrap = document.createElement("div");
         wrap.className = "tools";

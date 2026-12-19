@@ -11,6 +11,7 @@ from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from google import genai
 from google.genai import types
+from gmail_sync import sync_gmail_for_user
 
 from db import DATABASE_URL, get_tenant_conn, mask_pii, make_txn_hash
 from auth import hash_password, verify_password, create_access_token, decode_access_token
@@ -158,7 +159,10 @@ def recategorize_existing(user_id: str = Depends(get_current_user_id)):
     with get_tenant_conn(user_id) as conn:
         with conn.cursor() as cur:
             seed_user_rules(cur, user_id)
-            cur.execute("SELECT id, raw_narration_masked FROM transactions")
+            cur.execute(
+                "SELECT id, raw_narration_masked FROM transactions WHERE user_id = %s",
+                (user_id,),
+            )
             rows = cur.fetchall()
             for r in rows:
                 merchant, category, is_p2p = categorize_for_user(cur, r["raw_narration_masked"])
@@ -166,17 +170,27 @@ def recategorize_existing(user_id: str = Depends(get_current_user_id)):
                     """
                     UPDATE transactions
                     SET merchant = %s, category = %s, is_p2p = %s
-                    WHERE id = %s
+                    WHERE id = %s AND user_id = %s
                     """,
-                    (merchant, category, is_p2p, r["id"]),
+                    (merchant, category, is_p2p, r["id"], user_id),
                 )
                 updated += 1
     return {"recategorized": updated}
 
 
+@app.post("/sync/gmail")
+def sync_gmail(user_id: str = Depends(get_current_user_id)):
+    try:
+        return sync_gmail_for_user(user_id)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gmail sync failed: {str(e)}")
+
+
 @app.get("/transactions/summary")
 def spending_summary(include_p2p: bool = False, user_id: str = Depends(get_current_user_id)):
-    where = "txn_type = 'DEBIT'" + ("" if include_p2p else " AND is_p2p = FALSE")
+    where = "user_id = %s AND txn_type = 'DEBIT'" + ("" if include_p2p else " AND is_p2p = FALSE")
     with get_tenant_conn(user_id) as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -186,11 +200,17 @@ def spending_summary(include_p2p: bool = False, user_id: str = Depends(get_curre
                 WHERE {where}
                 GROUP BY category
                 ORDER BY total_amount DESC
-                """
+                """,
+                (user_id,),
             )
             breakdown = cur.fetchall()
             cur.execute(
-                f"SELECT ROUND(COALESCE(SUM(amount), 0), 2) AS grand_total FROM transactions WHERE {where}"
+                f"""
+                SELECT ROUND(COALESCE(SUM(amount), 0), 2) AS grand_total
+                FROM transactions
+                WHERE {where}
+                """,
+                (user_id,),
             )
             grand_total = cur.fetchone()["grand_total"]
 
@@ -274,4 +294,7 @@ async def chat_with_ledger(
             ],
             config=tool_config,
         )
-        return {"reply": final_resp.text, "tools_used": tools_used}
+        return {
+            "reply": final_resp.text or "I checked your transactions, but couldn't generate a summary for that question. Try asking more specifically (e.g. 'Show my recent transactions').",
+            "tools_used": tools_used,
+        }
